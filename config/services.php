@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'),
+        // Live (voice) model — current GA native-audio Live model per
+        // https://aistudio.google.com/docs/live-api/ephemeral-tokens
+        'live_model' => env('GEMINI_LIVE_MODEL', 'gemini-3.8-live'),
+    ],
+
 ];

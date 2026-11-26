@@ -45,14 +45,76 @@ Environment notes:
 
 ## AI features (added by AI-services agent)
 
-<!-- AI-services agent: fill in this section when you add the AI layer. -->
+Implemented (all in `app/Services/GeminiService.php`, the only place that
+reads `GEMINI_API_KEY`; the key is never logged and never reaches the
+browser):
 
-- [ ] `App\Jobs\VerifyIssueJob` — AI verification of a new report (moderation first, then category/severity/duplicate check). Dispatched from `ReportController@store`, guarded by `class_exists`.
-- [ ] `App\Http\Controllers\ChatController@message` — `POST /api/chat/message`.
-- [ ] `App\Http\Controllers\ChatController@voiceToken` — `POST /api/chat/voice-token` (Gemini Live short-lived token; the key must never reach the browser).
-- [ ] `App\Http\Controllers\TranslateController@translate` — `POST /api/translate`.
-- [ ] `App\Services\GeminiService` (or equivalent) — the only place `GEMINI_API_KEY` is read.
-- [ ] AI-generated `grievance_text` on issues (used by `IssueController@escalation`).
+- `App\Jobs\VerifyIssueJob` — dispatched from `ReportController@store`,
+  guarded by `class_exists`. One attempt only (`$tries = 1`); it never
+  throws. Verification order: (a) **moderation first** — the photo goes to
+  Gemini with `BLOCK_LOW_AND_ABOVE` safety settings; a vulgar result or a
+  safety block rejects the issue and **deletes the stored photo**; (b) a
+  structured-JSON call for category match, severity (1–5), a one-line
+  summary and a BMC grievance draft (written to `ai_summary` /
+  `grievance_text`, status `ai_verified`); (c) a duplicate check against
+  same-category issues within ~200 m (bounding box + haversine in PHP, no
+  extra AI call) recorded on the `Verification` row.
+- `App\Http\Controllers\ChatController@message` — `POST /api/chat/message`.
+  Persists the thread/messages, detects Marathi/Hindi/English, and on a
+  confirmed draft creates the issue (`pending_review`, ward matched by
+  location keyword against ward area names, K-East as the pilot default)
+  and dispatches `VerifyIssueJob`. Never returns a 500 to the chat panel.
+- `App\Http\Controllers\ChatController@voiceToken` — `POST /api/chat/voice-token`.
+  Mints a short-lived **ephemeral token** server-side:
+  `POST https://generativelanguage.googleapis.com/v1beta/auth_tokens`
+  (header `x-goog-api-key`, body `uses: 1`, 30-minute `expireTime`,
+  1-minute `newSessionExpireTime`, `liveConnectConstraints` locking the
+  Live model to `gemini-3.8-live`, AUDIO-only responses and the WardWatch
+  voice system instruction). Returns `{token, expires_at, model}`; the
+  browser connects directly to
+  `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=<token>`.
+  See `public/js/gemini-live.js` (vanilla JS: mic start/stop, "listening…"
+  state, 16 kHz PCM in / 24 kHz PCM out, interruption stops playback,
+  transcriptions shown in the chat log).
+- `App\Http\Controllers\TranslateController@translate` — `POST /api/translate`
+  (hi/mr/en, via Gemini `generateContent`).
+- `config/services.php` gained `'gemini' => ['key' => env('GEMINI_API_KEY'),
+  'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'), 'live_model' =>
+  env('GEMINI_LIVE_MODEL', 'gemini-3.8-live')]`.
+- Gemini `generateContent` endpoint used throughout:
+  `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key=...`
+
+### Behaviour with NO key (`GEMINI_API_KEY` empty — the current state)
+
+- Verification: `verifyIssue()` returns quietly; issues stay
+  `pending_review` and no `Verification` row is written. Seeded sample
+  issues (`photo_path` starting with `seed/`) and issues whose photo file
+  is missing are also skipped entirely.
+- Text chat: works via a rule-based fallback (canned answers for "how to
+  report" / "what happens after" / ward questions, plus a guided intake:
+  problem keyword → ask location → ask one-line description → preview →
+  "yes" files the report). Verified in tinker with no key configured.
+- Voice + translate: return clear errors, no fake behaviour —
+  `POST /api/chat/voice-token` → 503 "Voice needs the AI key — add
+  GEMINI_API_KEY to .env"; `POST /api/translate` → 503 "Translation
+  needs the AI key". `gemini-live.js` shows the endpoint's error in the
+  chat panel instead of opening a session.
+
+### UNVERIFIED until a real `GEMINI_API_KEY` exists
+
+- **Every live Gemini call**: `generateContent` (moderation, assessment,
+  chat, translation) and the `auth_tokens` mint have never run against the
+  real API. The request shapes follow the official docs
+  (`https://aistudio.google.com/docs/live-api/ephemeral-tokens` and
+  `https://aistudio.google.com/docs/live-api/get-started-websocket`,
+  read 2026-11-26), but response parsing, safety-block handling and the
+  Live WebSocket session have not been exercised end-to-end. First test
+  with a key: report a real photo, watch `queue:work`, confirm the issue
+  flips to `ai_verified` with a `Verification` row; then tap Voice and
+  confirm a live audio round-trip.
+- The Live token flow in particular is preview-status at Google, and the
+  server rotates Live connections every 10–15 minutes; `gemini-live.js`
+  reports that as "session ended — tap Voice to start again".
 
 ## Frontend handoff (route names + view variables)
 

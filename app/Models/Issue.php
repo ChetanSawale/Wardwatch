@@ -96,6 +96,24 @@ class Issue extends Model
         return $query->whereNotIn('status', ['resolved', 'rejected']);
     }
 
+    /**
+     * Public URL for the issue photo. Seeded sample photos live under
+     * public/images/seed/ ("seed/..."); uploads live under storage
+     * ("issues/..."). Returns null when there is no photo.
+     */
+    public function photoUrl(): ?string
+    {
+        if (empty($this->photo_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->photo_path, 'seed/')) {
+            return asset('images/'.$this->photo_path);
+        }
+
+        return asset('storage/'.$this->photo_path);
+    }
+
     public function ward(): BelongsTo
     {
         return $this->belongsTo(Ward::class);

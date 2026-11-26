@@ -37,3 +37,13 @@ Route::get('/wards/{ward}/weekly-report', [WardController::class, 'weeklyReport'
 Route::post('/api/chat/message', [ChatController::class, 'message'])->name('api.chat.message');
 Route::post('/api/chat/voice-token', [ChatController::class, 'voiceToken'])->name('api.chat.voice-token');
 Route::post('/api/translate', [TranslateController::class, 'translate'])->name('api.translate');
+
+// Language switcher: validates the locale, stores it in the session,
+// and sends the user back to where they were.
+Route::get('/lang/{locale}', function (string $locale) {
+    if (in_array($locale, ['en', 'hi', 'mr'], true)) {
+        session(['locale' => $locale]);
+    }
+
+    return redirect()->back();
+})->name('lang.switch');

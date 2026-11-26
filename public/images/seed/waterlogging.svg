@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+  <rect width="640" height="400" fill="#FFFFFF"/>
+  <rect y="320" width="640" height="80" fill="#101014"/>
+  <!-- sky -->
+  <circle cx="520" cy="80" r="42" fill="#C8F04A"/>
+  <ellipse cx="150" cy="90" rx="70" ry="26" fill="#1A1A20"/>
+  <ellipse cx="230" cy="70" rx="52" ry="20" fill="#1A1A20"/>
+  <!-- rain -->
+  <path d="M120 140 L100 190 M180 130 L160 180 M240 140 L220 190 M300 130 L280 180 M360 140 L340 190 M420 130 L400 180" stroke="#C8F04A" stroke-width="6" stroke-linecap="round"/>
+  <!-- water -->
+  <rect x="0" y="230" width="640" height="90" fill="#1A1A20"/>
+  <path d="M60 260 q30 -14 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" stroke="#C8F04A" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M100 295 q30 -12 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" stroke="#FFFFFF" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- label -->
+  <text x="320" y="365" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#C8F04A" text-anchor="middle">SAMPLE PHOTO — WATERLOGGING</text>
+</svg>
